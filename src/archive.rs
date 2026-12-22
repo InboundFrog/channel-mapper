@@ -8,7 +8,7 @@
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags};
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 use zip::write::SimpleFileOptions;
@@ -72,9 +72,8 @@ impl ChannelArchive {
                 continue;
             }
             let mut tmp = NamedTempFile::new()?;
-            let mut buf = Vec::with_capacity(entry.size() as usize);
-            entry.read_to_end(&mut buf)?;
-            tmp.write_all(&buf)?;
+            // Stream it: the size in the zip header is not trusted for an allocation.
+            std::io::copy(&mut entry, &mut tmp)?;
             tmp.flush()?;
             if is_dvb_db(tmp.path()) {
                 dbs.push(ChannelDb {
@@ -127,6 +126,8 @@ impl ChannelArchive {
             }
             zout.finish()?;
         }
+        // Flush to the device before the rename, so pulling the stick cannot leave a truncated zip.
+        tmp.as_file().sync_all()?;
         tmp.persist(out)
             .with_context(|| format!("writing {}", out.display()))?;
         Ok(())
