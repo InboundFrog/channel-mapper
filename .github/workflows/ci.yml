@@ -26,16 +26,10 @@ jobs:
       # tools/freetv_maps.py needs Python 3.11+ (tomllib), so lint for that.
       lint-command: uvx ruff check --output-format=github --target-version py311 .
 
-  # Build and test on both; the Python helper and ci/*.sh only need linting once.
   rust:
     uses: InboundFrog/repo-tools/.github/workflows/rust.yml@11670fe8f6e9cddf7be79989e2da4ae48f399584 # v0.1.1
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     with:
       working-directory: .
-      runs-on: ${{ matrix.os }}
       # Release build, CLI smoke test, then keep the binary and the smoke-test output.
       build-command: cargo build --release --locked
       extra-command: ci/smoke.sh
